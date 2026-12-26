@@ -291,6 +291,36 @@ Some data still leaves the EU: Vercel's and Resend's account metadata and logs, 
 
 Turn on the daily backup to a second Blob store, and learn the restore steps, in [Backup and restore](backup-and-restore.md).
 
+## Connecting another system
+
+Another system of yours can send a PDF for signing, follow it, call it back and fetch the sealed copy, without anyone opening SignuDoc. It is off until you set both of these:
+
+- `INTEGRATION_API_KEY`: a long random secret, at least 32 characters (for example from `openssl rand -hex 32`). Whoever holds it can send documents in your organization's name, so keep it in the other system's settings only.
+- `INTEGRATION_SENDER_EMAIL`: the verified account it sends as. Make one for the purpose. The key reaches that account's envelopes and no others.
+
+Every request carries `Authorization: Bearer <key>`.
+
+| Request | What it does |
+| --- | --- |
+| `POST /api/v1/envelopes` | Sends a document. Multipart form data: `file`, the PDF, and `request`, JSON as below. Nothing is kept if it cannot be sent. |
+| `GET /api/v1/envelopes/<id>` | `status` (`sent`, `completed`, `declined`, `voided` or `expired`) and each signer's own (`notified` is the one whose turn it is). |
+| `GET /api/v1/envelopes/<id>/download?type=signed` | The sealed PDF, once everyone has signed. `type=evidence` gives the audit certificate. |
+| `POST /api/v1/envelopes/<id>/void` | Calls it back. JSON: `{"reason": "..."}`. |
+
+```json
+{
+  "title": "Equipment report, November 2026",
+  "permittedUseConfirmed": true,
+  "signers": [{ "name": "Jordan Lee", "email": "jordan@example.com" }],
+  "fields": [
+    { "signerEmail": "jordan@example.com", "type": "signature", "page": 3, "x": 0.5, "y": 0.7, "width": 0.25, "height": 0.04 }
+  ],
+  "options": { "expiresInDays": 30, "reminderIntervalDays": 3 }
+}
+```
+
+Signers sign in the order given, and each needs a signature field. Positions and sizes are fractions of the page, from its top left corner. `permittedUseConfirmed` is the confirmation a person ticks before sending: the document is one SignuDoc may be used for. On Vercel a request can be at most 4.5 MB. An hour's limit is 60 documents.
+
 ## Daily cleanup
 
 Once a day the app deletes drafts nobody has touched for 30 days, finishes account deletions that were requested, and clears expired download links, finished rate limit counters, and trips to a signing provider that nobody came back from, with the signer revisions nothing needs any more (a file that could not be deleted is tried again the next day). The same run sends the automatic reminders that are due and tells a sender when an envelope has passed its signing deadline. The work is done by a request to:

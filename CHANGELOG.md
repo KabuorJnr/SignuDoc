@@ -8,6 +8,10 @@ release says when it does.
 
 ## [Unreleased]
 
+- Another system can send a PDF for signing, follow it, call it back and
+  fetch the sealed copy, with a key. Off until it is set up. See "Connecting
+  another system" in docs/self-hosting.md.
+
 ## [0.3.0] - 2026-11-16
 
 Sign-in security and audit features for organizations that need them, and
